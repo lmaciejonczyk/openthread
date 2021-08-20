@@ -40,7 +40,7 @@
 struct otUrl
 {
     const char *mProtocol; ///< The URL protocol.
-    const char *mPath;     ///< The path.
+    char *      mPath;     ///< The path.
     const char *mQuery;    ///< The start of the URL query string.
     const char *mEnd;      ///< The end of the URL buffer.
 };
@@ -92,6 +92,14 @@ public:
      *
      */
     const char *GetProtocol(void) const { return mProtocol; }
+
+    /**
+     * This method overrites the path in the URL.
+     *
+     * @retval  OT_ERROR_NONE   Successfully sets the new path.
+     * @retval  OT_ERROR_PARSE  Failed to set the new path.
+     */
+    otError UpdatePath(const char *aPath);
 };
 
 } // namespace Url

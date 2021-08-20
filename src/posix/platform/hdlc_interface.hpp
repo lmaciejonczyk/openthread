@@ -42,6 +42,8 @@
 
 #if OPENTHREAD_POSIX_CONFIG_RCP_BUS == OT_POSIX_RCP_BUS_UART
 
+struct udev_device;
+
 namespace ot {
 namespace Posix {
 
@@ -82,7 +84,7 @@ public:
      * @retval OT_ERROR_INVALID_ARGS  The UART device or executable cannot be found or failed to open/run.
      *
      */
-    otError Init(const Url::Url &aRadioUrl);
+    otError Init(Url::Url &aRadioUrl);
 
     /**
      * This method deinitializes the interface to the RCP.
@@ -238,6 +240,18 @@ private:
     void CloseFile(void);
 
 #if OPENTHREAD_SPINEL_CONFIG_RESET_CONNECTION
+    struct DeviceInfo
+    {
+        const char *mDevnode;
+        char        mVendorId[4];
+        char        mProductId[4];
+    };
+
+    DeviceInfo mDeviceInfo;
+
+    void    GetDeviceInfo(const char *aRadioUrlPath, DeviceInfo &aDevInfo);
+    otError GetDeviceInfoFromUdevDev(struct udev_device *aDev, DeviceInfo &aDevInfo);
+
     /**
      * This method waits until enumeration of RCP(USB CDC ACM) device ends.
      *
@@ -249,7 +263,8 @@ private:
      * @retval OT_ERROR_FAILED  The RCP device has not been added to the host OS before timeout ends.
      *
      */
-    otError WaitForUsbDevice(const char *aRadioUrlPath);
+    otError WaitForUsbDevice(void);
+
 #endif
 
 #if OPENTHREAD_POSIX_CONFIG_RCP_PTY_ENABLE
@@ -269,7 +284,7 @@ private:
     int             mSockFd;
     uint32_t        mBaudRate;
     Hdlc::Decoder   mHdlcDecoder;
-    const Url::Url *mRadioUrl;
+    Url::Url *      mRadioUrl;
 
     // Non-copyable, intentionally not implemented.
     HdlcInterface(const HdlcInterface &);

@@ -110,6 +110,19 @@ exit:
     return rval;
 }
 
+otError Url::UpdatePath(const char *aPath)
+{
+    otError error = OT_ERROR_NONE;
+
+    VerifyOrExit(aPath != nullptr, error = OT_ERROR_PARSE);
+    VerifyOrExit(strlen(aPath) != (mQuery - mPath), error = OT_ERROR_PARSE);
+
+    strcpy(mPath, aPath);
+
+exit:
+    return error;
+}
+
 } // namespace Url
 } // namespace ot
 

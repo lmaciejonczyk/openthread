@@ -70,10 +70,11 @@ const char *otSysGetRadioUrlHelpString(void)
     "    spinel+hdlc+uart://${PATH_TO_UART_DEVICE}?${Parameters} for real uart device\n"             \
     "    spinel+hdlc+forkpty://${PATH_TO_UART_DEVICE}?${Parameters} for forking a pty subprocess.\n" \
     "Parameters:\n"                                                                                  \
-    "    uart-parity[=even|odd]         Uart parity config, optional.\n"                             \
-    "    uart-stop[=number-of-bits]     Uart stop bit, default is 1.\n"                              \
-    "    uart-baudrate[=baudrate]       Uart baud rate, default is 115200.\n"                        \
-    "    uart-flow-control              Enable flow control, disabled by default.\n"
+    "    uart-parity[=even|odd]        Uart parity config, optional.\n"                              \
+    "    uart-stop[=number-of-bits]    Uart stop bit, default is 1.\n"                               \
+    "    uart-baudrate[=baudrate]      Uart baud rate, default is 115200.\n"                         \
+    "    uart-flow-control             Enable flow control, disabled by default.\n"                  \
+    "    uart-usb-cdc-acm              Reset connection after hard resetting RCP(USB CDC ACM) device.\n"
 
 #endif // OPENTHREAD_POSIX_CONFIG_RCP_BUS == OT_POSIX_RCP_BUS_SPI
 

@@ -144,7 +144,7 @@ void HdlcInterface::OnRcpReset(void)
     mHdlcDecoder.Reset();
 }
 
-otError HdlcInterface::Init(const Url::Url &aRadioUrl)
+otError HdlcInterface::Init(Url::Url &aRadioUrl)
 {
     otError     error = OT_ERROR_NONE;
     struct stat st;
@@ -573,6 +573,16 @@ int HdlcInterface::OpenFile(const Url::Url &aRadioUrl)
         VerifyOrExit((rval = cfsetspeed(&tios, static_cast<speed_t>(speed))) == 0, perror("cfsetspeed"));
         VerifyOrExit((rval = tcsetattr(fd, TCSANOW, &tios)) == 0, perror("tcsetattr"));
         VerifyOrExit((rval = tcflush(fd, TCIOFLUSH)) == 0);
+
+        otLogCritPlat("before: uart-usb-cdc-acm");
+        if (aRadioUrl.GetValue("uart-usb-cdc-acm") != nullptr)
+        {
+            otLogCritPlat("uart-usb-cdc-acm");
+            GetDeviceInfo(aRadioUrl.GetPath(), mDeviceInfo);
+            otLogCritPlat("mDevnode: %d", mDeviceInfo.mDevnode);
+            otLogCritPlat("mVendorId: %d", mDeviceInfo.mVendorId);
+            otLogCritPlat("mProductId: %d", mDeviceInfo.mProductId);
+        }
     }
 
 exit:
@@ -668,13 +678,72 @@ void HdlcInterface::HandleHdlcFrame(otError aError)
 }
 
 #if OPENTHREAD_SPINEL_CONFIG_RESET_CONNECTION
+otError HdlcInterface::GetDeviceInfoFromUdevDev(struct udev_device *aDev, DeviceInfo &aDevInfo)
+{
+    const char *value;
+    otError     error = OT_ERROR_NONE;
+
+    VerifyOrExit(aDev != nullptr, error = OT_ERROR_INVALID_ARGS);
+
+    value = udev_device_get_devnode(aDev);
+    VerifyOrExit(value != nullptr, error = OT_ERROR_INVALID_ARGS);
+    aDevInfo.mDevnode = value;
+
+    // TODO: comment below steps
+    aDev = udev_device_get_parent(aDev);
+    aDev = udev_device_get_parent(aDev);
+
+    value = udev_device_get_sysattr_value(aDev, "idVendor");
+    VerifyOrExit(value != nullptr, error = OT_ERROR_INVALID_ARGS);
+    VerifyOrExit(strlen(value) <= sizeof(aDevInfo.mVendorId), error = OT_ERROR_INVALID_ARGS);
+    strcpy(aDevInfo.mVendorId, value);
+
+    value = udev_device_get_sysattr_value(aDev, "idProduct");
+    VerifyOrExit(value != nullptr, error = OT_ERROR_INVALID_ARGS);
+    VerifyOrExit(strlen(value) <= sizeof(aDevInfo.mProductId), error = OT_ERROR_INVALID_ARGS);
+    strcpy(aDevInfo.mProductId, value);
+
+exit:
+    return error;
+}
+
+void HdlcInterface::GetDeviceInfo(const char *aRadioUrlPath, DeviceInfo &aDevInfo)
+{
+    struct udev *       udev;
+    struct udev_device *dev;
+    struct stat         st;
+    otError             error;
+
+    VerifyOrDie(stat(aRadioUrlPath, &st) == 0, OT_EXIT_INVALID_ARGUMENTS);
+
+    udev = udev_new();
+    VerifyOrExit(udev != nullptr, error = OT_ERROR_FAILED);
+
+    dev = udev_device_new_from_devnum(udev, 'c', st.st_rdev);
+    VerifyOrExit(dev != nullptr, error = OT_ERROR_FAILED);
+
+    SuccessOrExit(error = GetDeviceInfoFromUdevDev(dev, aDevInfo));
+    VerifyOrExit(strcmp(aDevInfo.mDevnode, aRadioUrlPath) == 0, error = OT_ERROR_FAILED);
+
+exit:
+    if (dev)
+    {
+        udev_device_unref(dev);
+    }
+
+    if (udev)
+    {
+        udev_unref(udev);
+    }
+
+    VerifyOrDie(error == OT_ERROR_NONE, OT_ERROR_FAILED);
+}
+
 otError HdlcInterface::ResetConnection(void)
 {
     otError error = OT_ERROR_NONE;
 
-    VerifyOrExit(mRadioUrl != nullptr, error = OT_ERROR_FAILED);
-    SuccessOrExit(error = WaitForUsbDevice(mRadioUrl->GetPath()));
-
+    SuccessOrExit(error = WaitForUsbDevice());
     CloseFile();
 
     mSockFd = OpenFile(*mRadioUrl);
@@ -684,17 +753,18 @@ exit:
     return error;
 }
 
-otError HdlcInterface::WaitForUsbDevice(const char *aRadioUrlPath)
+otError HdlcInterface::WaitForUsbDevice(void)
 {
     int                  fd;
     uint64_t             end;
     struct udev_monitor *mon;
+    struct udev_device * dev   = nullptr;
     otError              error = OT_ERROR_NONE;
 
     struct udev *udev = udev_new();
     VerifyOrExit(udev != nullptr, error = OT_ERROR_FAILED);
 
-    mon = udev_monitor_new_from_netlink(udev, "udev");
+    mon = udev_monitor_new_from_netlink(udev, "kernel");
     udev_monitor_filter_add_match_subsystem_devtype(mon, "tty", NULL);
     udev_monitor_enable_receiving(mon);
     fd = udev_monitor_get_fd(mon);
@@ -716,33 +786,40 @@ otError HdlcInterface::WaitForUsbDevice(const char *aRadioUrlPath)
         ret = select(fd + 1, &fds, NULL, NULL, &tv);
         if (ret > 0 && FD_ISSET(fd, &fds))
         {
-            struct udev_device *dev = udev_monitor_receive_device(mon);
+            dev = udev_monitor_receive_device(mon);
             if (dev)
             {
                 const char *action = udev_device_get_action(dev);
                 VerifyOrExit(action != nullptr, error = OT_ERROR_FAILED);
                 if (strcmp(action, "add") == 0)
                 {
-                    struct udev_list_entry *entry;
-                    udev_list_entry_foreach(entry, udev_device_get_devlinks_list_entry(dev))
+                    DeviceInfo devInfo;
+                    SuccessOrExit(error = GetDeviceInfoFromUdevDev(dev, devInfo));
+
+                    if (strcmp(devInfo.mVendorId, mDeviceInfo.mVendorId) == 0 &&
+                        strcmp(devInfo.mProductId, mDeviceInfo.mProductId) == 0)
                     {
-                        const char *name = udev_list_entry_get_name(entry);
-                        VerifyOrExit(name != nullptr, error = OT_ERROR_FAILED);
-                        if (strcmp(name, aRadioUrlPath) == 0)
-                        {
-                            udev_device_unref(dev);
-                            ExitNow();
-                        }
+                        // strcpy(mDeviceInfo.mDevnode, devInfo.mDevnode);
+                        mRadioUrl->UpdatePath(devInfo.mDevnode);
+                        ExitNow();
                     }
                 }
                 udev_device_unref(dev);
+                dev = nullptr;
             }
         }
     } while (end > otPlatTimeGet());
 
+    otLogCritPlat("timeout end");
+
     error = OT_ERROR_FAILED;
 
 exit:
+    if (dev)
+    {
+        udev_device_unref(dev);
+    }
+
     if (udev)
     {
         udev_unref(udev);
