@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 #
-#  Copyright (c) 2016, The OpenThread Authors.
+#  Copyright (c) 2021, The OpenThread Authors.
 #  All rights reserved.
 #
 #  Redistribution and use in source and binary forms, with or without
@@ -14,7 +14,7 @@
 #     names of its contributors may be used to endorse or promote products
 #     derived from this software without specific prior written permission.
 #
-#  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+#  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS 'AS IS'
 #  AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
 #  IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
 #  ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE
@@ -27,42 +27,72 @@
 #  POSSIBILITY OF SUCH DAMAGE.
 #
 
-import time
 import unittest
-
 import thread_cert
 
-LEADER = 1
+# Test description:
+# The purpose of this test case is to verify that BR can manually configure addresses and comply
+# with the manual address configuration rules.
+#
+# Topology:
+#     BR_1 (Leader)
+#       |
+#       |
+#     ROUTER
+#
+
+BR_1 = 1
 ROUTER = 2
 
+PREFIX = '2002::/64'
+GUA_1 = '2002::a:b:c:d'
+GUA_2 = '2002::a:b:c:e'
 
-class Test_MacScan(thread_cert.TestCase):
+
+class ManualAddressConfig(thread_cert.TestCase):
+    USE_MESSAGE_FACTORY = False
+
     TOPOLOGY = {
-        LEADER: {
-            'channel': 12,
-            'mode': 'rdn',
-            'network_name': 'OpenThread',
-            'allowlist': [ROUTER]
+        BR_1: {
+            'name': 'BR_1',
+            'is_otbr': True,
+            'version': '1.2',
         },
         ROUTER: {
-            'channel': 12,
-            'mode': 'rdn',
-            'network_name': 'OpenThread',
-            'allowlist': [LEADER]
+            'name': 'ROUTER',
+            'version': '1.2',
         },
     }
 
     def test(self):
-        self.nodes[LEADER].start()
-        self.nodes[LEADER].set_state('leader')
-        self.assertEqual(self.nodes[LEADER].get_state(), 'leader')
+        br1 = self.nodes[BR_1]
+        router = self.nodes[ROUTER]
 
-        self.nodes[ROUTER].start()
-        time.sleep(5)
-        self.assertEqual(self.nodes[ROUTER].get_state(), 'router')
+        br1.start()
+        self.simulator.go(5)
+        self.assertEqual('leader', br1.get_state())
+        self.assertTrue(br1.is_primary_backbone_router)
 
-        results = self.nodes[LEADER].scan()
-        self.assertEqual(len(results), 16)
+        router.start()
+        self.simulator.go(5)
+        self.assertEqual('router', router.get_state())
+
+        # Add prefix
+        br1.add_prefix(PREFIX, flags='po', prf='med')
+        br1.register_netdata()
+        self.simulator.go(5)
+
+        # Configure GUA addresses
+        br1.add_ipaddr(GUA_1)
+        router.add_ipaddr(GUA_2)
+
+        # BR_1 sends a ping packet to the GUA_2 address. Router should respond to the ping request.
+        self.assertTrue(br1.ping(GUA_2))
+        self.simulator.go(5)
+
+        # Router sends a ping packet to the GUA_1 address. BR_1 should respond to the ping request.
+        self.assertTrue(router.ping(GUA_1))
+        self.simulator.go(5)
 
 
 if __name__ == '__main__':
