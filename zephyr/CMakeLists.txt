@@ -443,6 +443,10 @@ list(APPEND ot_libs openthread-mtd)
 endif()
 endif()
 
+if(CONFIG_OPENTHREAD_SETTINGS_RAM)
+list(APPEND ot_libs openthread-platform-settings)
+endif()
+
 zephyr_link_libraries(${ot_libs})
 
 endif()
