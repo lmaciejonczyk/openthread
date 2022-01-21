@@ -2301,8 +2301,6 @@ void Mac::LogFrameRxFailure(const RxFrame *aFrame, Error aError) const
     case kErrorAbort:
     case kErrorNoFrameReceived:
     case kErrorDestinationAddressFiltered:
-        logLevel = OT_LOG_LEVEL_DEBG;
-        break;
 
     default:
         logLevel = OT_LOG_LEVEL_INFO;
