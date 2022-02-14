@@ -1054,6 +1054,18 @@ Error Ip6::ProcessReceiveCallback(Message &          aMessage,
         }
     }
 
+    if (aIpProto == kProtoFragment)
+    {
+        if (mIcmp.ShouldHandleEchoRequest(aMessageInfo))
+        {
+            FragmentHeader fragmentHeader;
+            IgnoreError(error = aMessage.Read(aMessage.GetOffset(), fragmentHeader));
+
+            // do not pass fragments of ICMP Echo Request messages
+            VerifyOrExit(fragmentHeader.GetNextHeader() != kProtoIcmp6, error = kErrorDrop);
+        }
+    }
+
     switch (aMessageOwnership)
     {
     case Message::kTakeCustody:
