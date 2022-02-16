@@ -910,9 +910,8 @@ Error Ip6::HandleExtensionHeaders(Message &    aMessage,
             break;
 
         case kProtoFragment:
-            // Always forward IPv6 fragments to the Host.
             IgnoreError(ProcessReceiveCallback(aMessage, aMessageInfo, aNextHeader, aFromNcpHost,
-                                               /* aAllowReceiveFilter */ false, Message::kCopyToUse));
+                                               /* aAllowReceiveFilter */ true, Message::kCopyToUse));
 
             SuccessOrExit(error = HandleFragment(aMessage, aNetif, aMessageInfo, aFromNcpHost));
             break;
@@ -1049,20 +1048,32 @@ Error Ip6::ProcessReceiveCallback(Message &          aMessage,
             break;
         }
 
-        default:
-            break;
-        }
-    }
-
-    if (aIpProto == kProtoFragment)
-    {
-        if (mIcmp.ShouldHandleEchoRequest(aMessageInfo))
+        case kProtoFragment:
         {
             FragmentHeader fragmentHeader;
-            IgnoreError(error = aMessage.Read(aMessage.GetOffset(), fragmentHeader));
 
-            // do not pass fragments of ICMP Echo Request messages
-            VerifyOrExit(fragmentHeader.GetNextHeader() != kProtoIcmp6, error = kErrorDrop);
+            if (aMessage.Read(aMessage.GetOffset(), fragmentHeader))
+            {
+                switch (fragmentHeader.GetNextHeader())
+                {
+                case kProtoIcmp6:
+                    // do not pass ICMP fragments (echo request/reply) if should handle echo request filter is active
+                    VerifyOrExit(!mIcmp.ShouldHandleEchoRequest(aMessageInfo), error = kErrorDrop);
+                    break;
+
+                case kProtoUdp:
+                    // do not pass UDP fragments if receive filters are enabled
+                    VerifyOrExit(false, error = kErrorDrop);
+                    break;
+
+                default:
+                    break;
+                }
+            }
+        }
+
+        default:
+            break;
         }
     }
 
