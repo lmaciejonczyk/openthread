@@ -2233,7 +2233,7 @@ void Mac::LogFrameRxFailure(const RxFrame *aFrame, Error aError) const
     case kErrorAbort:
     case kErrorNoFrameReceived:
     case kErrorDestinationAddressFiltered:
-        logLevel = OT_LOG_LEVEL_DEBG;
+        logLevel = OT_LOG_LEVEL_INFO;
         break;
 
     default:
