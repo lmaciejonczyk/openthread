@@ -1092,8 +1092,12 @@ void SubMac::HandleCslTimer(void)
     case kCslSleep:
         if (RadioSupportsReceiveTiming())
         {
+            uint32_t radioTime        = static_cast<uint32_t>(otPlatRadioGetNow(&GetInstance()));
+            uint32_t timerTime        = mCslTimer.GetNow().GetValue();
+            uint32_t timeCompensation = timerTime - radioTime;
+
             mCslSampleTime += periodUs;
-            mCslTimer.FireAt(mCslSampleTime - timeAhead);
+            mCslTimer.FireAt(mCslSampleTime - timeAhead + timeCompensation);
             timeAhead -= kCslReceiveTimeAhead;
         }
         else
@@ -1137,7 +1141,8 @@ void SubMac::GetCslWindowEdges(uint32_t &aAhead, uint32_t &aAfter)
 
     elapsed = curTime - mCslLastSync.GetValue();
 
-    semiWindow = elapsed * (Get<Radio>().GetCslAccuracy() + mCslParentAccuracy) / 1000000;
+    semiWindow = static_cast<uint32_t>(static_cast<uint64_t>(elapsed) *
+                                       (Get<Radio>().GetCslAccuracy() + mCslParentAccuracy) / 1000000);
     semiWindow += mCslParentUncert * kUsPerUncertUnit;
 
     aAhead = (semiWindow + kCslReceiveTimeAhead > semiPeriod) ? semiPeriod : semiWindow + kCslReceiveTimeAhead;
