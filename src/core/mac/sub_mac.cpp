@@ -1092,12 +1092,8 @@ void SubMac::HandleCslTimer(void)
     case kCslSleep:
         if (RadioSupportsReceiveTiming())
         {
-            uint32_t radioTime        = static_cast<uint32_t>(otPlatRadioGetNow(&GetInstance()));
-            uint32_t timerTime        = mCslTimer.GetNow().GetValue();
-            uint32_t timeCompensation = timerTime - radioTime;
-
             mCslSampleTime += periodUs;
-            mCslTimer.FireAt(mCslSampleTime - timeAhead + timeCompensation);
+            mCslTimer.FireAt(mCslSampleTime - timeAhead);
             timeAhead -= kCslReceiveTimeAhead;
         }
         else
