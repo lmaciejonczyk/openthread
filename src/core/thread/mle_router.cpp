@@ -3411,6 +3411,7 @@ void MleRouter::RemoveRouterLink(Router &aRouter)
     case kRoleChild:
         if (&aRouter == &mParent)
         {
+            LogCrit("BecomeDetached");
             IgnoreError(BecomeDetached());
         }
         break;
