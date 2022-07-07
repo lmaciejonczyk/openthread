@@ -268,7 +268,10 @@ void Mle::SetRole(DeviceRole aRole)
 
     SuccessOrExit(Get<Notifier>().Update(mRole, aRole, kEventThreadRoleChanged));
 
-    LogNote("Role %s -> %s", RoleToString(oldRole), RoleToString(mRole));
+    if (IsMinimalEndDevice())
+    {
+        LogCrit("Role %s -> %s", RoleToString(oldRole), RoleToString(mRole));
+    }
 
     switch (mRole)
     {
@@ -608,8 +611,11 @@ uint32_t Mle::GetAttachStartDelay(void) const
         delay += jitter;
     }
 
-    LogNote("Attach attempt %d unsuccessful, will try again in %u.%03u seconds", mAttachCounter, delay / 1000,
-            delay % 1000);
+    if (IsMinimalEndDevice())
+    {
+        LogCrit("Attach attempt %d unsuccessful, will try again in %u.%03u seconds", mAttachCounter, delay / 1000,
+                delay % 1000);
+    }
 
 exit:
     return delay;
