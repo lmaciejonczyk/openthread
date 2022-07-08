@@ -258,6 +258,8 @@ void Mle::Stop(StopMode aMode)
 
     SetRole(kRoleDisabled);
 
+    LogCrit("Set Role: kRoleDisabled");
+
 exit:
     return;
 }
