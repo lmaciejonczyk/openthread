@@ -68,6 +68,8 @@ const otMeshLocalPrefix Mle::sMeshLocalPrefixInit = {
     {0xfd, 0xde, 0xad, 0x00, 0xbe, 0xef, 0x00, 0x00},
 };
 
+static uint32_t boot_time;
+
 Mle::Mle(Instance &aInstance)
     : InstanceLocator(aInstance)
     , mRetrieveNewNetworkData(false)
@@ -125,6 +127,16 @@ Mle::Mle(Instance &aInstance)
     mParentLeaderData.Clear();
     mParent.Clear();
     mParentCandidate.Clear();
+
+    if (boot_time > 0)
+    {
+        while (1)
+        {
+            ;
+        }
+    }
+    boot_time += 1;
+
     ResetCounters();
 
     mLinkLocal64.InitAsThreadOrigin(/* aPreferred */ true);
