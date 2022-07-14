@@ -669,7 +669,7 @@ public:
      * This method resets the MLE counters.
      *
      */
-    void ResetCounters(void) { memset(&mCounters, 0, sizeof(mCounters)); }
+    void ResetCounters(void);
 
     /**
      * This function registers the client callback that is called when processing an MLE Parent Response message.

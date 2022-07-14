@@ -276,6 +276,15 @@ exit:
     return;
 }
 
+void Mle::ResetCounters(void)
+{
+    static int reset_cnt = 0;
+    LogCrit("Mle::ResetCounters, reset_cnt %d", reset_cnt);
+    memset(&mCounters, 0, sizeof(mCounters));
+
+    reset_cnt += 1;
+}
+
 void Mle::SetRole(DeviceRole aRole)
 {
     DeviceRole oldRole = mRole;
