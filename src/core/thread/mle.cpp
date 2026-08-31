@@ -5729,6 +5729,9 @@ Error Mle::RetxTracker::RetryInfo::DetachIfMaxAttemptsReached(Mle &aMle) const
 Mle::RetxTracker::RetxTracker(Instance &aInstance)
     : InstanceLocator(aInstance)
     , mTimer(aInstance)
+#if OPENTHREAD_CONFIG_MLE_CSL_ATTACH_FAIL_STOP_THREAD_ENABLE && OPENTHREAD_CONFIG_MAC_CSL_RECEIVER_ENABLE
+    , mAwaitingFirstCslChildUpdateResponse(false)
+#endif
 {
     mChildUpdate.Reset();
     mDataRequest.Reset();
@@ -5739,12 +5742,18 @@ void Mle::RetxTracker::Stop(void)
     mTimer.Stop();
     mChildUpdate.Reset();
     mDataRequest.Reset();
+#if OPENTHREAD_CONFIG_MLE_CSL_ATTACH_FAIL_STOP_THREAD_ENABLE && OPENTHREAD_CONFIG_MAC_CSL_RECEIVER_ENABLE
+    mAwaitingFirstCslChildUpdateResponse = false;
+#endif
 }
 
 void Mle::RetxTracker::UpdateOnRoleChangeToChild(void)
 {
     mChildUpdate.Reset();
     mDataRequest.Reset();
+#if OPENTHREAD_CONFIG_MLE_CSL_ATTACH_FAIL_STOP_THREAD_ENABLE && OPENTHREAD_CONFIG_MAC_CSL_RECEIVER_ENABLE
+    mAwaitingFirstCslChildUpdateResponse = Get<Mac::Mac>().IsCslEnabled();
+#endif
     DetermineKeepAliveChildUpdateTxTime();
     ScheduleTimer();
 }
@@ -5786,6 +5795,9 @@ void Mle::RetxTracker::UpdateOnChildUpdateRequestTx(void)
 
 void Mle::RetxTracker::UpdateOnChildUpdateResponseRx(void)
 {
+#if OPENTHREAD_CONFIG_MLE_CSL_ATTACH_FAIL_STOP_THREAD_ENABLE && OPENTHREAD_CONFIG_MAC_CSL_RECEIVER_ENABLE
+    mAwaitingFirstCslChildUpdateResponse = false;
+#endif
     mChildUpdate.mAttempts = 0;
     mChildUpdate.mState    = kIdle;
     DetermineKeepAliveChildUpdateTxTime();
@@ -5859,6 +5871,16 @@ void Mle::RetxTracker::HandleTimer(void)
 
     if (mChildUpdate.ShouldSend(now))
     {
+#if OPENTHREAD_CONFIG_MLE_CSL_ATTACH_FAIL_STOP_THREAD_ENABLE && OPENTHREAD_CONFIG_MAC_CSL_RECEIVER_ENABLE
+        if (mAwaitingFirstCslChildUpdateResponse && (mChildUpdate.mState == kWaitingForResponse) &&
+            (mChildUpdate.mAttempts == 1) && Get<Mac::Mac>().IsCslEnabled())
+        {
+            LogWarn("CSL attach failed: no Child Update Response to first request; stopping Thread");
+            mAwaitingFirstCslChildUpdateResponse = false;
+            Get<Mle>().Stop(kKeepNetworkDatasets);
+            ExitNow();
+        }
+#endif
         SuccessOrExit(mChildUpdate.DetachIfMaxAttemptsReached(Get<Mle>()));
         IgnoreError(Get<Mle>().SendChildUpdateRequestToParent());
         ExitNow();

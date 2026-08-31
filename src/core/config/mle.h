@@ -349,6 +349,17 @@
 #endif
 
 /**
+ * @def OPENTHREAD_CONFIG_MLE_CSL_ATTACH_FAIL_STOP_THREAD_ENABLE
+ *
+ * When set, a CSL-enabled sleepy child stops Thread (role disabled) if the first Child Update
+ * Request after attach does not receive a Child Update Response before the retx timer fires.
+ * Requires `OPENTHREAD_CONFIG_MAC_CSL_RECEIVER_ENABLE`.
+ */
+#ifndef OPENTHREAD_CONFIG_MLE_CSL_ATTACH_FAIL_STOP_THREAD_ENABLE
+#define OPENTHREAD_CONFIG_MLE_CSL_ATTACH_FAIL_STOP_THREAD_ENABLE 0
+#endif
+
+/**
  * @}
  */
 

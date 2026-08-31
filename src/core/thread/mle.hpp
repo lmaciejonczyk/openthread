@@ -2135,6 +2135,9 @@ private:
         RetryInfo mChildUpdate;
         RetryInfo mDataRequest;
         RetxTimer mTimer;
+#if OPENTHREAD_CONFIG_MLE_CSL_ATTACH_FAIL_STOP_THREAD_ENABLE && OPENTHREAD_CONFIG_MAC_CSL_RECEIVER_ENABLE
+        bool mAwaitingFirstCslChildUpdateResponse;
+#endif
     };
 
     //- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
